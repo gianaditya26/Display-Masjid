@@ -35,20 +35,6 @@ export default function BackgroundAudioPlayer({ now, soundEnabled, activePrayerE
   const shouldPlayQuran = isActiveSchedule(quranConf) && !isAdzanTime && soundEnabled;
   const shouldPlaySholawat = isActiveSchedule(sholawatConf) && !isAdzanTime && soundEnabled;
 
-  // --- Quran Logic ---
-  useEffect(() => {
-    if (!quranAudioRef.current) {
-      quranAudioRef.current = new Audio();
-      quranAudioRef.current.addEventListener('ended', handleSurahEnded);
-    }
-    return () => {
-      if (quranAudioRef.current) {
-        quranAudioRef.current.removeEventListener('ended', handleSurahEnded);
-        quranAudioRef.current.pause();
-      }
-    }
-  }, []);
-
   const handleSurahEnded = () => {
     setCurrentSurah(prev => prev < 114 ? prev + 1 : 1);
   };
@@ -61,8 +47,12 @@ export default function BackgroundAudioPlayer({ now, soundEnabled, activePrayerE
         .then(data => {
             if (data.data?.audioFull) {
                 // Use the first available audio (e.g., Mishary Rashid Al-Afasy - id 05)
-                const url = data.data.audioFull['05'] || Object.values(data.data.audioFull)[0];
-                setQuranAudioUrl(url as string);
+                let url = data.data.audioFull['05'] || Object.values(data.data.audioFull)[0];
+                if (url) {
+                   // Ensure it uses https
+                   url = (url as string).replace('http://', 'https://');
+                   setQuranAudioUrl(url);
+                }
             }
         })
         .catch(err => console.error("Quran source fetch error", err));
@@ -75,6 +65,7 @@ export default function BackgroundAudioPlayer({ now, soundEnabled, activePrayerE
     if (shouldPlayQuran && quranAudioUrl) {
       if (quranAudioRef.current.src !== quranAudioUrl) {
         quranAudioRef.current.src = quranAudioUrl;
+        quranAudioRef.current.load();
       }
       quranAudioRef.current.play().catch(e => console.error("Quran play error:", e));
     } else {
@@ -82,37 +73,24 @@ export default function BackgroundAudioPlayer({ now, soundEnabled, activePrayerE
     }
   }, [quranAudioUrl, shouldPlayQuran]);
 
-  // --- Sholawat Logic ---
-  useEffect(() => {
-    if (!sholawatAudioRef.current) {
-      sholawatAudioRef.current = new Audio();
-      sholawatAudioRef.current.loop = true; // Loop sholawat
-    }
-    return () => {
-      if (sholawatAudioRef.current) {
-        sholawatAudioRef.current.pause();
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    const loadSholawat = async () => {
-      if (sholawatConf?.url && sholawatAudioRef.current) {
-         sholawatAudioRef.current.src = sholawatConf.url;
-      }
-    };
-    loadSholawat();
-  }, [sholawatConf?.url]);
-
   useEffect(() => {
     if (!sholawatAudioRef.current) return;
     
-    if (shouldPlaySholawat && sholawatAudioRef.current.src) {
+    if (shouldPlaySholawat && sholawatConf?.url) {
+        if (sholawatAudioRef.current.src !== sholawatConf.url) {
+            sholawatAudioRef.current.src = sholawatConf.url;
+            sholawatAudioRef.current.load();
+        }
         sholawatAudioRef.current.play().catch(e => console.error("Sholawat play error:", e));
     } else {
         sholawatAudioRef.current.pause();
     }
-  }, [shouldPlaySholawat]);
+  }, [shouldPlaySholawat, sholawatConf?.url]);
 
-  return null; // Invisible player
+  return (
+    <div style={{ display: 'none' }}>
+      <audio ref={quranAudioRef} onEnded={handleSurahEnded} />
+      <audio ref={sholawatAudioRef} loop />
+    </div>
+  );
 }

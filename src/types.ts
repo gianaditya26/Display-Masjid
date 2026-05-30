@@ -21,6 +21,7 @@ export interface MosqueSettings {
     bootBgUrl?: string;
     fullScreenBgImage?: string;
     layoutTemplate?: 'classic' | 'modern-grid' | 'sidebar-right' | 'minimal-elegant' | 'boxed-bottom-schedule' | 'layout-03' | 'layout-06' | 'layout-08';
+    worldClockInterval?: number;
   };
   audio: {
     adzanActive: boolean;

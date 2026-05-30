@@ -16,7 +16,13 @@ export default function Display() {
   // Mixed mode slide index & rotation timers
   const [mixedIndex, setMixedIndex] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    return localStorage.getItem("jasma_sound_enabled") === "true";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("jasma_sound_enabled", soundEnabled.toString());
+  }, [soundEnabled]);
   const adzanAudioRef = useRef<HTMLAudioElement | null>(null);
   const beepAudioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -51,16 +57,19 @@ export default function Display() {
 
   // World clock random triggger
   useEffect(() => {
-    // Show world clock every 6 minutes for 20 seconds.
+    const intervalMinutes = settings?.display?.worldClockInterval ?? 6;
+    if (intervalMinutes <= 0) return; // Disable if 0
+    
+    // Show world clock every X minutes for 20 seconds.
     const interval = setInterval(() => {
       setShowWorldClock(true);
       setTimeout(() => {
         setShowWorldClock(false);
       }, 20000);
-    }, 360000); // 6 mins * 60s * 1000ms
+    }, intervalMinutes * 60 * 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [settings?.display?.worldClockInterval]);
 
   const bootLogs = useMemo(() => [
     "INIT SYSTEM CORE VM: [v2.5.1-STABLE]",
@@ -884,26 +893,29 @@ export default function Display() {
   );
 
   // HELPER 4: RUNNING TEXT MARQUEE FOOTER
-  const renderMarqueeFooter = (extraClasses: string = "") => (
-    <footer className={cn("h-[10%] bg-blue-950 border-t-4 border-emerald-500 overflow-hidden flex items-center shadow-[0_-5px_15px_rgba(0,0,0,0.15)] relative z-20", extraClasses)}>
-      <div className="bg-emerald-600 h-full flex items-center justify-center px-8 z-10 shrink-0 shadow-lg border-r border-emerald-700">
-        <span className="text-white font-extrabold text-2xl tracking-widest uppercase">INFO</span>
-      </div>
-      
-      <div className="flex-1 overflow-hidden flex items-center min-w-0">
-        <marquee 
-          className={cn(
-            "text-white font-semibold text-3xl tracking-wide",
-            settings.display.runningTextSpeed === 'slow' ? "scrollamount-3" :
-            settings.display.runningTextSpeed === 'fast' ? "scrollamount-15" : "scrollamount-8"
-          )}
-          scrollamount={settings.display.runningTextSpeed === 'slow' ? "4" : settings.display.runningTextSpeed === 'fast' ? "15" : "8"}
-        >
-          {settings.display.runningText || "Selamat datang di Masjid Baiturrahman. Mohon kencangkan shaf sholat."}
-        </marquee>
-      </div>
-    </footer>
-  );
+  const renderMarqueeFooter = (extraClasses: string = "") => {
+    if (activePrayerEvent) return null;
+    return (
+      <footer className={cn("h-[10%] bg-blue-950 border-t-4 border-emerald-500 overflow-hidden flex flex-row items-center shadow-[0_-5px_15px_rgba(0,0,0,0.15)] relative z-20", extraClasses)}>
+        <div className="bg-emerald-600 h-full flex items-center justify-center px-8 z-10 shrink-0 shadow-lg border-r border-emerald-700">
+          <span className="text-white font-extrabold text-2xl tracking-widest uppercase">INFO</span>
+        </div>
+        
+        <div className="flex-1 overflow-hidden flex items-center min-w-0">
+          <marquee 
+            className={cn(
+              "text-white font-semibold text-3xl tracking-wide",
+              settings.display.runningTextSpeed === 'slow' ? "scrollamount-3" :
+              settings.display.runningTextSpeed === 'fast' ? "scrollamount-15" : "scrollamount-8"
+            )}
+            scrollamount={settings.display.runningTextSpeed === 'slow' ? "4" : settings.display.runningTextSpeed === 'fast' ? "15" : "8"}
+          >
+            {settings.display.runningText || "Selamat datang di Masjid Baiturrahman. Mohon kencangkan shaf sholat."}
+          </marquee>
+        </div>
+      </footer>
+    );
+  };
 
   return (
     <div 
@@ -917,12 +929,16 @@ export default function Display() {
       
       {/* Sound Overlay Activation Guide (required by current browser standards for audio play) */}
       {!soundEnabled && (
-        <button 
+        <div 
+          className="absolute inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm cursor-pointer"
           onClick={() => setSoundEnabled(true)}
-          className="absolute top-[18%] left-6 z-[99] flex items-center gap-2 bg-red-650/95 hover:bg-emerald-600 border border-white/20 text-white text-xs uppercase font-extrabold px-4 py-2 rounded-full shadow-2.5xl transition-all duration-350 transform active:scale-95 animate-bounce"
         >
-          <VolumeX className="w-4 h-4" /> Klik Untuk Suara Adzan
-        </button>
+          <div className="bg-red-600 border border-white/20 text-white flex flex-col items-center justify-center p-8 rounded-3xl shadow-2xl animate-pulse text-center max-w-lg">
+            <VolumeX className="w-16 h-16 mb-4" />
+            <h2 className="text-3xl font-black uppercase mb-2">KLIK LAYAR SEKARANG</h2>
+            <p className="text-sm font-medium">Browser memblokir suara otomatis. Sentuh atau klik layar ini agar auto-play suara Adzan & Murottal dapat berbunyi.</p>
+          </div>
+        </div>
       )}
 
       {soundEnabled && (
@@ -1310,7 +1326,7 @@ export default function Display() {
           )}
 
           {/* Red background running text marquee for Image 3 layout */}
-          {!isWideScreen && (
+          {!isWideScreen && !activePrayerEvent && (
             <footer className="h-9 bg-red-700 border-t border-red-800 flex items-center overflow-hidden shrink-0 shadow-lg text-white font-bold select-none px-6">
               <span className="bg-white text-red-700 font-black text-xs px-3 py-1.5 rounded-md shadow uppercase tracking-wider shrink-0 mr-4">INFO MASJID</span>
               <div className="flex-1 overflow-hidden flex items-center">

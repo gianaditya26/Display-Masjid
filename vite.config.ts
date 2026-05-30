@@ -1,18 +1,26 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import legacy from '@vitejs/plugin-legacy';
 import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      legacy({
+        targets: ['defaults', 'not IE 11', 'chrome >= 49', 'safari >= 10', 'edge >= 14', 'firefox >= 52', 'opera >= 36', 'samsung >= 4'],
+        renderLegacyChunks: true,
+      }),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
     },
     build: {
-      target: 'es2020',
+      target: 'es2015',
       cssTarget: 'chrome61',
     },
     server: {

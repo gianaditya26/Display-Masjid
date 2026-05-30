@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: MosqueSettings = {
     logoUrl: "",
     bootBgUrl: "",
     layoutTemplate: "classic",
+    worldClockInterval: 6,
   },
   audio: {
     adzanActive: true,
